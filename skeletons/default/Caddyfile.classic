@@ -1,0 +1,12 @@
+{
+    auto_https off
+    admin off
+    frankenphp
+}
+
+:80 {
+    root * /app
+    php_server {
+        index index.php
+    }
+}

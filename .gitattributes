@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+/.old/** export-ignore
+/.project/** export-ignore
+/.github/** export-ignore
+/.vscode/** export-ignore
+/apps/** export-ignore
+/Mammu-Brand-Kit/** export-ignore
+/tests/** export-ignore

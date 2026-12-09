@@ -1,0 +1,17 @@
+/.old/
+/.project/
+/apps/web/
+/Mammu-Brand-Kit/
+vendor/
+.DS_Store
+.phpunit.result.cache
+.php-cs-fixer.cache
+composer.phar
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+node_modules/
+apps/web/dist/
+apps/web/.astro/

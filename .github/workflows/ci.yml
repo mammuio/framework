@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ROOT_VERSION: 0.1.0-dev
+  COMPOSER_NO_INTERACTION: 1
+  COMPOSER_PROCESS_TIMEOUT: 600
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} / ${{ matrix.dependencies }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.2'
+            dependencies: lowest
+          - php: '8.2'
+            dependencies: latest
+          - php: '8.3'
+            dependencies: latest
+          - php: '8.4'
+            dependencies: locked
+          - php: '8.5'
+            dependencies: locked
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, pdo, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install locked dependencies
+        if: matrix.dependencies == 'locked'
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Install latest compatible dependencies
+        if: matrix.dependencies == 'latest'
+        run: composer update --prefer-stable --with-all-dependencies --no-interaction --no-progress --prefer-dist
+
+      - name: Install lowest dependencies
+        if: matrix.dependencies == 'lowest'
+        run: composer update --prefer-lowest --prefer-stable --with-all-dependencies --no-interaction --no-progress --prefer-dist
+
+      - name: Validate Composer package
+        run: composer validate --strict
+
+      - name: Run quality gates
+        run: composer check
+
+  distribution:
+    name: Distribution and no-dev smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.2'
+          extensions: curl, pdo, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Verify executable permissions
+        run: |
+          test -x bin/framework
+          test -x bin/phinx
+
+      - name: Install compatible development dependencies
+        run: composer update --prefer-stable --with-all-dependencies --no-interaction --no-progress --prefer-dist
+
+      - name: Smoke console binaries
+        run: |
+          php bin/framework --version
+          php bin/phinx --version
+
+      - name: Build Composer archive
+        run: composer archive --format=zip --dir=/tmp/mammu-dist --no-interaction
+
+      - name: Verify archive contents
+        run: php .github/scripts/verify-archive.php "$(find /tmp/mammu-dist -maxdepth 1 -name '*.zip' -print -quit)"
+
+      - name: Install archived package without development dependencies
+        run: |
+          mkdir -p /tmp/mammu-dist-consumer
+          unzip -q "$(find /tmp/mammu-dist -maxdepth 1 -name '*.zip' -print -quit)" -d /tmp/mammu-dist-consumer
+          cd /tmp/mammu-dist-consumer
+          composer install --no-dev --no-interaction --no-progress --prefer-dist
+          composer check-platform-reqs
+          php -r 'require "vendor/autoload.php"; if (!class_exists("Mammu\\Runtime\\Application")) { fwrite(STDERR, "Autoload smoke failed.\n"); exit(1); } echo "Autoload smoke passed.\n";'

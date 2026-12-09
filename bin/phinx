@@ -1,0 +1,58 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+namespace Mammu\Console\Entrypoint;
+
+use Mammu\Database\Command\ModelAwareMigration;
+use Mammu\Database\Command\ModelGenerator;
+use Mammu\Database\Command\TableAnalyzer;
+use Mammu\Database\PhinxCli;
+use Phinx\Console\PhinxApplication;
+use Throwable;
+
+try {
+    $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+    // The proxy path is not normalized (vendor/bin/../autoload.php); dirname() below needs the real location.
+    $autoload = is_string($autoload) && is_file($autoload) ? realpath($autoload) : $autoload;
+    if (!is_string($autoload) || !is_file($autoload)) {
+        $autoload = dirname(__DIR__) . '/vendor/autoload.php';
+    }
+    if (!is_file($autoload)) {
+        fwrite(STDERR, 'Composer autoloader not found. Run composer install.' . PHP_EOL);
+        exit(1);
+    }
+    require $autoload;
+
+    $vendorDir = dirname($autoload);
+    $projectRoot = dirname($autoload, 2);
+    putenv('MAMMU_PROJECT_ROOT=' . $projectRoot);
+
+    $phinxApp = $vendorDir . '/robmorgan/phinx/app/phinx.php';
+    $phinxBin = $vendorDir . '/robmorgan/phinx/bin/phinx';
+    if (!is_file($phinxBin)) {
+        fwrite(STDERR, 'Error: robmorgan/phinx is not installed. Run: composer require robmorgan/phinx' . PHP_EOL);
+        exit(1);
+    }
+
+    if (is_file($phinxApp)) {
+        /** @var PhinxApplication $app */
+        $app = require $phinxApp;
+        $defaultConfig = PhinxCli::defaultConfigFile((string) getcwd(), dirname(__DIR__) . '/phinx.php');
+        if ($defaultConfig !== null) {
+            PhinxCli::applyDefaultConfig($app, $defaultConfig);
+        }
+        $app->addCommands([
+            new ModelAwareMigration(),
+            new ModelGenerator($projectRoot),
+            new TableAnalyzer(),
+        ]);
+        exit(min(255, max(0, $app->run())));
+    }
+
+    require_once $phinxBin;
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'Mammu Phinx console failed (' . $exception::class . ').' . PHP_EOL);
+    exit(1);
+}

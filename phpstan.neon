@@ -1,0 +1,11 @@
+parameters:
+    level: 6
+    paths:
+        - .php-cs-fixer.dist.php
+        - packages/framework/src
+        - bin/framework
+    excludePaths:
+        - .old
+        - vendor
+    ignoreErrors:
+        - identifier: trait.unused

@@ -1,0 +1,102 @@
+{
+    "name": "mammu/framework",
+    "description": "Mammu — Modular PHP framework for HTTP, persistent workers, queues and observability",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "php",
+        "framework",
+        "frankenphp",
+        "queue",
+        "observability",
+        "realtime"
+    ],
+    "authors": [
+        {
+            "name": "Theodoro Paim"
+        }
+    ],
+    "homepage": "https://github.com/mammuio/framework",
+    "support": {
+        "issues": "https://github.com/mammuio/framework/issues",
+        "source": "https://github.com/mammuio/framework",
+        "docs": "https://github.com/mammuio/framework/tree/main/docs",
+        "security": "https://github.com/mammuio/framework/security/policy"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "dragonmantank/cron-expression": "^3.5",
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "pestphp/pest": "^3.0",
+        "phpstan/phpstan": "^2.0",
+        "psr/simple-cache": "^3.0",
+        "robmorgan/phinx": "^0.16",
+        "symfony/cache": "^6.4",
+        "symfony/lock": "^6.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Mammu\\": "packages/framework/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
+        "lint": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff",
+        "analyse": "phpstan analyse --memory-limit=512M",
+        "test": "pest",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "suggest": {
+        "robmorgan/phinx": "Required to install or migrate the optional Monitor database schema.",
+        "symfony/console": "Required for the optional CLI (Symfony Console ^6.4, ^7.0 or ^8.0).",
+        "psr/simple-cache": "Required for the optional Cache module (^3.0).",
+        "symfony/cache": "Required for optional Cache adapters (^6.4).",
+        "symfony/lock": "Required for optional Cache locks (^6.4).",
+        "dragonmantank/cron-expression": "Required for the optional Scheduler (^3.5).",
+        "ext-curl": "Required by the default outbound HTTP transport.",
+        "ext-pdo": "Required for database services; install the driver for your database."
+    },
+    "bin": [
+        "bin/framework",
+        "bin/phinx"
+    ],
+    "archive": {
+        "exclude": [
+            "/.old",
+            "/.project",
+            "/.git",
+            "/.agents",
+            "/.codex",
+            "/.aws",
+            "/vendor",
+            "/tests",
+            "/apps",
+            "/Mammu-Brand-Kit",
+            "/.vscode",
+            "/.env",
+            "/.env.*",
+            "/*.log",
+            "/.php-cs-fixer.cache",
+            "/.phpunit.result.cache"
+        ]
+    }
+}

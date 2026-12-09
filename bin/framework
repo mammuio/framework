@@ -1,0 +1,32 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+namespace Mammu\Console\Entrypoint;
+
+use Mammu\Console\Bootstrap;
+use Mammu\Console\Runner;
+use Throwable;
+
+try {
+    // Composer proxies provide the consumer autoloader even for symlinked packages.
+    $autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+    // The proxy path is not normalized (vendor/bin/../autoload.php); dirname() below needs the real location.
+    $autoload = is_string($autoload) && is_file($autoload) ? realpath($autoload) : $autoload;
+    if (!is_string($autoload) || !is_file($autoload)) {
+        $autoload = dirname(__DIR__) . '/vendor/autoload.php';
+    }
+    if (!is_file($autoload)) {
+        fwrite(STDERR, 'Composer autoloader not found. Run composer install.' . PHP_EOL);
+        exit(1);
+    }
+    require $autoload;
+    $projectRoot = dirname($autoload, 2);
+    $configFile = getenv('MAMMU_CONFIG');
+    $repository = Bootstrap::configuration($projectRoot, is_string($configFile) ? $configFile : null);
+    exit(min(255, max(0, Runner::fromConfig($repository)->run())));
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'Mammu console failed (' . $exception::class . ').' . PHP_EOL);
+    exit(1);
+}

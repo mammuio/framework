@@ -1,0 +1,344 @@
+<?php
+/**
+ * API documentation template.
+ *
+ * Available variables: $requests (list<array<string, mixed>>), $tags (list<string>), $baseUrl (string).
+ * The template is rendered with output buffering and never calls exit/die.
+ */
+
+$escape = static fn (mixed $value): string => htmlspecialchars(
+    is_scalar($value) ? (string) $value : '',
+    ENT_QUOTES | ENT_SUBSTITUTE,
+    'UTF-8',
+);
+
+$renderField = static function (array $field) use (&$renderField, $escape): string {
+    $html = '<div class="field">';
+    $html .= '<span class="field-name">' . $escape($field['name'] ?? '') . '</span>';
+    $html .= '<span class="field-type">' . $escape($field['type'] ?? '') . '</span>';
+    if (($field['required'] ?? false) === true) {
+        $html .= '<span class="field-required">required</span>';
+    }
+    if (!empty($field['description'])) {
+        $html .= '<span class="field-description">' . $escape($field['description']) . '</span>';
+    }
+    if (!empty($field['childs']) && is_array($field['childs'])) {
+        $html .= '<div class="field-children">';
+        foreach ($field['childs'] as $child) {
+            if (is_array($child)) {
+                $html .= $renderField($child);
+            }
+        }
+        $html .= '</div>';
+    }
+    $html .= '</div>';
+
+    return $html;
+};
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>API Documentation</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --border: #dfe3ea;
+            --muted: #667085;
+            --brand: #315ebc;
+            --bg: #f6f7f9;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: #1f2937; }
+        header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+        header h1 { font-size: 1.1rem; margin: 0; }
+        header .auth { display: flex; gap: 8px; flex-wrap: wrap; }
+        header input { min-width: 220px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; }
+        .layout { display: flex; align-items: flex-start; gap: 20px; padding: 20px; }
+        .sidebar { position: sticky; top: 74px; width: 280px; flex: 0 0 280px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; max-height: calc(100vh - 100px); overflow-y: auto; }
+        .sidebar .tag { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 12px 4px 4px; }
+        .sidebar .tag:first-child { margin-top: 0; }
+        .sidebar a { display: block; padding: 6px 8px; border-radius: 5px; color: #374151; text-decoration: none; font-size: 0.85rem; }
+        .sidebar a:hover { background: var(--bg); color: var(--brand); }
+        .method { display: inline-block; min-width: 54px; text-align: center; padding: 2px 6px; border-radius: 4px; color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.03em; }
+        .method.get { background: #4f46e5; }
+        .method.post { background: #16a34a; }
+        .method.put { background: #ea580c; }
+        .method.patch { background: #9333ea; }
+        .method.delete { background: #dc2626; }
+        .method.other { background: #64748b; }
+        .content { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+        .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+        .card h2 { margin: 0 0 6px; font-size: 1.05rem; }
+        .meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: 0.8rem; margin-bottom: 10px; }
+        .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); border-radius: 5px; padding: 5px 8px; overflow-wrap: anywhere; }
+        .description { color: #4b5563; font-size: 0.9rem; margin: 8px 0 12px; }
+        .section-title { font-size: 0.85rem; font-weight: 600; margin: 14px 0 6px; }
+        .field { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px dashed var(--border); font-size: 0.82rem; }
+        .field-name { font-weight: 600; color: var(--brand); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .field-type { color: var(--muted); }
+        .field-required { color: #dc2626; font-size: 0.7rem; text-transform: uppercase; font-weight: 700; }
+        .field-description { flex: 1 1 220px; color: #4b5563; }
+        .field-children { flex: 1 1 100%; margin: 4px 0 0 16px; border-left: 2px solid var(--border); padding-left: 10px; }
+        .playground { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
+        .playground .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+        .playground input, .playground textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem; font-family: inherit; }
+        .playground textarea { min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+        .playground .label { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+        .playground .actions { display: flex; gap: 8px; margin-top: 6px; }
+        .playground button { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+        .playground .send { background: #16a34a; color: #fff; }
+        .playground .copy { background: #e5e7eb; color: #111827; }
+        .response { margin-top: 10px; background: #111827; color: #d1d5db; border-radius: 6px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; display: none; }
+        .empty { padding: 30px; text-align: center; color: var(--muted); background: #fff; border: 1px dashed var(--border); border-radius: 8px; }
+        @media (max-width: 900px) {
+            .layout { flex-direction: column; }
+            .sidebar { position: static; width: 100%; flex: 1 1 auto; max-height: none; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>API Documentation</h1>
+    <div class="auth">
+        <input type="url" id="baseUrl" placeholder="Base URL" value="<?= $escape($baseUrl) ?>">
+        <input type="text" id="authToken" placeholder="Bearer token">
+        <a href="?format=json" style="align-self:center;font-size:0.82rem;color:#315ebc;">Export JSON</a>
+    </div>
+</header>
+<div class="layout">
+    <nav class="sidebar">
+        <?php foreach ($tags as $tag): ?>
+            <div class="tag"><?= $escape($tag) ?></div>
+            <?php foreach ($requests as $request): ?>
+                <?php if (($request['tag'] ?? '') !== $tag) { continue; } ?>
+                <a href="#<?= $escape($request['id'] ?? '') ?>">
+                    <span class="method <?= $escape(strtolower((string) ($request['method'] ?? ''))) ?>"><?= $escape($request['method'] ?? '') ?></span>
+                    <?= $escape($request['title'] ?? '') ?>
+                </a>
+            <?php endforeach; ?>
+        <?php endforeach; ?>
+    </nav>
+    <main class="content">
+        <?php if ($requests === []): ?>
+            <div class="empty">No documented routes found.</div>
+        <?php endif; ?>
+        <?php foreach ($requests as $request): ?>
+            <?php
+            $method = strtolower((string) ($request['method'] ?? ''));
+            $methodClass = in_array($method, ['get', 'post', 'put', 'patch', 'delete'], true) ? $method : 'other';
+            $version = (string) ($request['version'] ?? '0');
+            $fields = is_array($request['fields'] ?? null) ? $request['fields'] : [];
+            $groups = ['urlcomponent' => [], 'urlparam' => [], 'body' => []];
+            foreach ($fields as $field) {
+                if (!is_array($field)) {
+                    continue;
+                }
+                $location = is_string($field['location'] ?? null) ? $field['location'] : 'body';
+                if (!isset($groups[$location])) {
+                    $location = 'body';
+                }
+                $groups[$location][] = $field;
+            }
+            ?>
+            <section class="card" id="<?= $escape($request['id'] ?? '') ?>">
+                <h2><?= $escape($request['title'] ?? '') ?></h2>
+                <div class="meta">
+                    <span class="method <?= $escape($methodClass) ?>"><?= $escape($request['method'] ?? '') ?></span>
+                    <span class="path">/v<?= $escape($version) ?>/<?= $escape(ltrim((string) ($request['uri'] ?? ''), '/')) ?></span>
+                    <?php if (($request['protected'] ?? false) === true): ?>
+                        <span>Authentication required<?= empty($request['authentication']) ? '' : ': ' . $escape($request['authentication']) ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($request['contentType'])): ?>
+                        <span>Content type: <?= $escape($request['contentType']) ?></span>
+                    <?php endif; ?>
+                </div>
+                <?php if (!empty($request['description'])): ?>
+                    <div class="description"><?= $escape($request['description']) ?></div>
+                <?php endif; ?>
+
+                <?php foreach (['urlcomponent' => 'URL components', 'urlparam' => 'Query parameters', 'body' => 'Body parameters'] as $location => $label): ?>
+                    <?php if ($groups[$location] === []) { continue; } ?>
+                    <div class="section-title"><?= $escape($label) ?></div>
+                    <?php foreach ($groups[$location] as $field): ?>
+                        <?= $renderField($field) ?>
+                    <?php endforeach; ?>
+                <?php endforeach; ?>
+
+                <div class="playground" data-method="<?= $escape($request['method'] ?? '') ?>" data-uri="<?= $escape($request['uri'] ?? '') ?>" data-version="<?= $escape($version) ?>" data-protected="<?= ($request['protected'] ?? false) === true ? '1' : '0' ?>">
+                    <?php foreach (array_merge($groups['urlcomponent'], $groups['urlparam']) as $field): ?>
+                        <div class="row">
+                            <div style="flex:1 1 220px;">
+                                <div class="label"><?= $escape($field['label'] ?? $field['name'] ?? '') ?> (<?= $escape($field['location'] ?? '') ?>)</div>
+                                <input type="text" data-location="<?= $escape($field['location'] ?? '') ?>" data-name="<?= $escape($field['name'] ?? '') ?>" placeholder="<?= $escape($field['type'] ?? '') ?>">
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if ($groups['body'] !== []): ?>
+                        <div class="row">
+                            <div style="flex:1 1 100%;">
+                                <div class="label">Body (JSON)</div>
+                                <textarea data-location="body"><?= $escape(json_encode(array_combine(
+                                    array_map(static fn (array $field): string => (string) ($field['name'] ?? ''), $groups['body']),
+                                    array_map(static fn (array $field): mixed => ($field['type'] ?? '') === 'array' ? [] : '', $groups['body']),
+                                ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?></textarea>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    <div class="actions">
+                        <button type="button" class="send">Send</button>
+                        <button type="button" class="copy">Copy cURL</button>
+                    </div>
+                    <pre class="response"></pre>
+                </div>
+            </section>
+        <?php endforeach; ?>
+    </main>
+</div>
+<script>
+(function () {
+    var baseInput = document.getElementById('baseUrl');
+    var tokenInput = document.getElementById('authToken');
+    var storage = window.localStorage;
+
+    try {
+        var storedBase = storage.getItem('projectx.docs.baseUrl');
+        var storedToken = storage.getItem('projectx.docs.token');
+        if (storedBase) { baseInput.value = storedBase; }
+        if (storedToken) { tokenInput.value = storedToken; }
+    } catch (error) {
+        // Private mode may block localStorage; the playground still works for the session.
+    }
+
+    baseInput.addEventListener('change', function () {
+        try { storage.setItem('projectx.docs.baseUrl', baseInput.value.trim()); } catch (error) {}
+    });
+    tokenInput.addEventListener('change', function () {
+        try { storage.setItem('projectx.docs.token', tokenInput.value.trim()); } catch (error) {}
+    });
+
+    function escapeSingleQuotes(value) {
+        return String(value).replace(/'/g, "'\\''");
+    }
+
+    function buildRequest(playground) {
+        var baseUrl = baseInput.value.trim().replace(/\/$/, '');
+        var method = playground.getAttribute('data-method') || 'GET';
+        var uri = playground.getAttribute('data-uri') || '';
+        var version = playground.getAttribute('data-version') || '0';
+        var isProtected = playground.getAttribute('data-protected') === '1';
+        var query = [];
+        var body = null;
+        var invalidJson = null;
+
+        playground.querySelectorAll('input[data-location], textarea[data-location]').forEach(function (input) {
+            var location = input.getAttribute('data-location');
+            var name = input.getAttribute('data-name') || '';
+            var value = input.value;
+
+            if (location === 'urlcomponent') {
+                uri = uri.replace(new RegExp('\\{' + name + '(:[^}]+)?\\}'), encodeURIComponent(value));
+            } else if (location === 'urlparam') {
+                if (value !== '') { query.push(encodeURIComponent(name) + '=' + encodeURIComponent(value)); }
+            } else if (location === 'body') {
+                try {
+                    body = JSON.parse(value || '{}');
+                } catch (error) {
+                    invalidJson = error.message;
+                }
+            }
+        });
+
+        var url = baseUrl + '/v' + version + '/' + uri.replace(/^\/+/, '') + (query.length ? '?' + query.join('&') : '');
+        var headers = {};
+        if (body !== null) {
+            headers['Content-Type'] = 'application/json';
+        }
+        if (isProtected && tokenInput.value.trim() !== '') {
+            headers['Authorization'] = 'Bearer ' + tokenInput.value.trim();
+        }
+
+        return {
+            url: url,
+            method: method,
+            headers: headers,
+            body: body,
+            sendBody: body !== null && method !== 'GET' && method !== 'DELETE',
+            invalidJson: invalidJson
+        };
+    }
+
+    function buildCurl(request) {
+        var parts = ['curl -X ' + request.method, "'" + escapeSingleQuotes(request.url) + "'"];
+        Object.keys(request.headers).forEach(function (name) {
+            parts.push("-H '" + escapeSingleQuotes(name + ': ' + request.headers[name]) + "'");
+        });
+        if (request.sendBody) {
+            parts.push("-d '" + escapeSingleQuotes(JSON.stringify(request.body)) + "'");
+        }
+        return parts.join(' \\\n  ');
+    }
+
+    function notify(playground, message) {
+        var response = playground.querySelector('.response');
+        response.style.display = 'block';
+        response.textContent = message;
+    }
+
+    document.querySelectorAll('.playground').forEach(function (playground) {
+        playground.querySelector('.send').addEventListener('click', function () {
+            var request = buildRequest(playground);
+
+            if (request.invalidJson) {
+                notify(playground, 'Invalid JSON body: ' + request.invalidJson);
+                return;
+            }
+
+            notify(playground, 'Sending...');
+            var options = { method: request.method, headers: request.headers };
+            if (request.sendBody) {
+                options.body = JSON.stringify(request.body);
+            }
+
+            fetch(request.url, options)
+                .then(function (response) {
+                    return response.text().then(function (text) {
+                        return { status: response.status, text: text };
+                    });
+                })
+                .then(function (result) {
+                    var response = playground.querySelector('.response');
+                    response.style.display = 'block';
+                    response.textContent = 'HTTP ' + result.status + '\n\n' + result.text;
+                })
+                .catch(function (error) {
+                    notify(playground, 'Request failed: ' + error.message);
+                });
+        });
+
+        playground.querySelector('.copy').addEventListener('click', function () {
+            var request = buildRequest(playground);
+
+            if (request.invalidJson) {
+                notify(playground, 'Invalid JSON body: ' + request.invalidJson);
+                return;
+            }
+
+            var command = buildCurl(request);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(command).then(function () {
+                    notify(playground, 'cURL command copied.');
+                }).catch(function () {
+                    notify(playground, command);
+                });
+            } else {
+                notify(playground, command);
+            }
+        });
+    });
+})();
+</script>
+</body>
+</html>
