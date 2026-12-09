@@ -14,7 +14,7 @@ use Mammu\Database\Update;
 use Mammu\Enum\DbDriver;
 use Mammu\Foundation\ConfigRepository;
 use Mammu\Model\MetadataCache;
-use Mammu\Model\{ModelContext};
+use Mammu\Model\ModelContext;
 use Mammu\Model\QueryBuilder;
 use Tests\Fixtures\Models\LockTestFixture;
 
