@@ -5,7 +5,7 @@ parameters:
         - packages/framework/src
         - bin/framework
     excludePaths:
-        - .old
-        - vendor
+        - .old (?)
+        - vendor (?)
     ignoreErrors:
         - identifier: trait.unused
