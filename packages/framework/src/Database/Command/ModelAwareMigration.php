@@ -11,7 +11,6 @@ use Mammu\Model\MetadataCache;
 use Phinx\Console\Command\AbstractCommand;
 use Phinx\Db\Adapter\AdapterInterface;
 use Phinx\Db\Table\Column;
-use Phinx\Util\Util;
 use RuntimeException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -235,13 +234,19 @@ class ModelAwareMigration extends AbstractCommand {
         return trim($def);
     }
 
+    private static function snakeCase(string $value): string {
+        $snake = preg_replace('/(?<!^)[A-Z]/', '_$0', $value);
+
+        return strtolower($snake ?? $value);
+    }
+
     private function createMigrationFile(string $migrationName, string $upSql, string $downSql, OutputInterface $output): int {
         $path = $this->getConfig()->getMigrationPaths()[0];
         if (!is_dir($path)) {
             mkdir($path, 0755, true);
         }
 
-        $filename = date('YmdHis') . '_' . ltrim(Util::toSnakeCase($migrationName), '_') . '.php';
+        $filename = date('YmdHis') . '_' . ltrim(self::snakeCase($migrationName), '_') . '.php';
         $filepath = $path . DIRECTORY_SEPARATOR . $filename;
 
         $upSqlEscaped = addcslashes($upSql, '"\\$');

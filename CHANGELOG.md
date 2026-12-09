@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Scheduler publication always failed with `Job name/version not registered`: `History` built its transactional `Outbox` on an empty queue `Registry`. `History::open()` now receives the consumer's job registry from `Scheduler` and passes it to the `Outbox`. Regression test `tests/Integration/SchedulerPublicationTest.php` (needs a disposable MySQL: `MAMMU_TEST_MYSQL_PORT`, `MAMMU_TEST_MYSQL_PASSWORD`; skipped otherwise).
+- `make:migration-from-model` no longer relies on a Phinx utility that is unavailable across all `0.16` releases.
 - `bin/framework` and `bin/phinx` derived the consumer project root from the Composer proxy's un-normalized `vendor/bin/../autoload.php`, so `dirname($autoload, 2)` resolved to `vendor/bin` and the project's `config.php` was never found (empty configuration, modules reported as disabled). The path is now resolved with `realpath()`.
 
 ### Changed
