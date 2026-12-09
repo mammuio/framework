@@ -32,7 +32,7 @@
         "dragonmantank/cron-expression": "^3.5",
         "friendsofphp/php-cs-fixer": "^3.64",
         "pestphp/pest": "^3.0",
-        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan": "^2.4",
         "psr/simple-cache": "^3.0",
         "robmorgan/phinx": "^0.16",
         "symfony/cache": "^6.4",
