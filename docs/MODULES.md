@@ -15,6 +15,7 @@ runtime homologation are separate from the availability of framework primitives.
 | Database | `Mammu\Database` | Implemented | `ConnectionManager`, CRUD, dialects, `PhinxEnvironments`, `PhinxCli` |
 | Model | `Mammu\Model` | Implemented | `Model`, `ModelQuery`, `QueryBuilder`, hydrators, serializers and attributes |
 | Monitor | `Mammu\Monitor` | Implemented | Telemetry, sinks, rollups, retention, notifications, `MonitorApi` and CLI; extended homologation remains separate |
+| Operational observability | `Mammu\Operations\ObservabilityApi` | Implemented | Read-only Queue, Scheduler and Events state with health alerts; see [Observability](OBSERVABILITY.md) |
 | Cache | `Mammu\Cache` | Implemented | PSR-16 cache, adapters, atomic helpers and locks |
 | Queue | `Mammu\Queue` | Implemented | Queue stores, Outbox, isolated worker and CLI; backend validation is documented in homologation evidence |
 | Events | `Mammu\Events` | Implemented | Typed dispatcher, registry and Outbox fan-out |

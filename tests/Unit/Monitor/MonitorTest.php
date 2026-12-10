@@ -239,3 +239,20 @@ it('does not throw when the sink fails', function (): void {
 
     expect(fn (): mixed => $monitor->flush(200, 0.0))->not->toThrow(Throwable::class);
 });
+
+it('never records routes matching ignoreRoutes', function (): void {
+    $monitor = httpMonitor($this->sink, ['ignoreRoutes' => ['system/monitor/*']]);
+
+    $monitor->boot();
+    $monitor->route('system/monitor/routes', 'GET', 1);
+    $monitor->flush(200);
+
+    expect($this->sink->calls)->toBe(0);
+
+    $monitor = httpMonitor($this->sink, ['ignoreRoutes' => ['system/monitor/*']]);
+    $monitor->boot();
+    $monitor->route('event/{id}', 'GET', 1);
+    $monitor->flush(200);
+
+    expect($this->sink->calls)->toBe(1);
+});

@@ -44,6 +44,8 @@ final class Rollup {
      * @param PDO              $pdo     monitor database connection (exception ERRMODE)
      * @param DialectInterface $dialect dialect of that database (quoting and dates)
      */
+    private ?bool $hasClientErrors = null;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly DialectInterface $dialect,
@@ -304,6 +306,7 @@ final class Rollup {
 
         $sql = "SELECT {$method} AS m, {$route} AS r, SUM({$weight}) AS hits,"
             . " SUM(CASE WHEN {$status} >= 500 THEN {$weight} ELSE 0 END) AS errors,"
+            . " SUM(CASE WHEN {$status} >= 400 AND {$status} < 500 THEN {$weight} ELSE 0 END) AS client_errors,"
             . " SUM({$weight} * {$ms}) AS sum_ms, MAX({$ms}) AS max_ms, MAX({$ts}) AS last_ts"
             . $this->histogramColumns($ms, $weight)
             . ' FROM ' . $this->q('mammu_monitor_requests')
@@ -321,6 +324,7 @@ final class Rollup {
                 'metric_key' => $row['m'] . ' ' . $row['r'],
                 'hits' => (float) $row['hits'],
                 'errors' => (float) $row['errors'],
+                'client_errors' => (float) $row['client_errors'],
                 'sum_ms' => (float) $row['sum_ms'],
                 'max_ms' => (float) $row['max_ms'],
                 'histogram' => $this->histogramFrom($row),
@@ -639,6 +643,7 @@ final class Rollup {
 
             $target['hits'] += $record['hits'];
             $target['errors'] += $record['errors'];
+            $target['client_errors'] = ($target['client_errors'] ?? 0.0) + ($record['client_errors'] ?? 0.0);
             $target['sum_ms'] += $record['sum_ms'];
             $target['max_ms'] = max($target['max_ms'], $record['max_ms']);
             $target['histogram'] = Histogram::encode(
@@ -673,12 +678,19 @@ final class Rollup {
             'metric_key',
             'hits',
             'errors',
+            'client_errors',
             'sum_ms',
             'max_ms',
             'histogram',
             'sample_text',
             'last_ts',
         ];
+
+        // Installations that have not applied the client_errors migration yet keep rolling up without it.
+        if (!$this->hasClientErrors()) {
+            $columns = array_values(array_diff($columns, ['client_errors']));
+        }
+
         $stmt = $this->pdo->prepare(
             'INSERT INTO ' . $this->q(self::TABLE)
             . ' (' . implode(', ', array_map(fn (string $column): string => $this->q($column), $columns)) . ')'
@@ -686,19 +698,36 @@ final class Rollup {
         );
 
         foreach ($records as $record) {
-            $stmt->execute([
+            $params = [
                 ':bucket_hour' => $this->bind($bucketHour),
                 ':metric' => $record['metric'],
                 ':metric_key' => mb_substr((string) $record['metric_key'], 0, self::KEY_LENGTH, 'UTF-8'),
                 ':hits' => $this->decimal($record['hits'], 4),
                 ':errors' => $this->decimal($record['errors'], 4),
+                ':client_errors' => $this->decimal($record['client_errors'] ?? 0.0, 4),
                 ':sum_ms' => $this->decimal($record['sum_ms'], 2),
                 ':max_ms' => $this->decimal($record['max_ms'], 2),
                 ':histogram' => $record['histogram'],
                 ':sample_text' => $record['sample_text'],
                 ':last_ts' => $this->bindNullable($this->normalizeTs($record['last_ts'])),
-            ]);
+            ];
+            $stmt->execute(array_intersect_key($params, array_flip(array_map(static fn (string $c): string => ':' . $c, $columns))));
         }
+    }
+
+    private function hasClientErrors(): bool {
+        if ($this->hasClientErrors === null) {
+            try {
+                // Not a probing SELECT: SQLite reads an unknown "quoted" identifier as a string literal.
+                $statement = $this->pdo->prepare($this->dialect->columnsQuery(self::TABLE));
+                $statement->execute($this->dialect->columnsQueryParams(self::TABLE));
+                $this->hasClientErrors = in_array('client_errors', $statement->fetchAll(PDO::FETCH_COLUMN), true);
+            } catch (Throwable) {
+                $this->hasClientErrors = false;
+            }
+        }
+
+        return $this->hasClientErrors;
     }
 
     /** Lowest `ts` across the raw tables, or null when they are all empty. */

@@ -84,7 +84,14 @@ $handlerFailure = null;
 $failure = null;
 
 try {
-    $monitor = new Monitor(MonitorConfig::fromRepository($repository));
+    // Without the connections the Monitor cannot find its database and silently records nothing.
+    $dbConfigs = $repository->get('db', []);
+    $environment = $repository->get('environment');
+    $monitor = new Monitor(
+        MonitorConfig::fromRepository($repository),
+        is_array($dbConfigs) ? $dbConfigs : [],
+        environment: is_string($environment) && $environment !== '' ? $environment : null,
+    );
     $monitor->bootJob($context);
 } catch (Throwable) {
     // Best effort.

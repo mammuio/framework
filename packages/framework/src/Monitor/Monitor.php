@@ -289,6 +289,24 @@ final class Monitor implements ResettableInterface {
         }
     }
 
+    /** True when the matched route pattern is in `ignoreRoutes` (glob patterns, e.g. `system/monitor/*`). */
+    private function routeIgnored(): bool {
+        $patterns = $this->config->get('ignoreRoutes', []);
+        $route = $this->context['route'] ?? null;
+
+        if (!is_array($patterns) || !is_string($route)) {
+            return false;
+        }
+
+        foreach ($patterns as $pattern) {
+            if (is_string($pattern) && fnmatch($pattern, $route)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function enabled(): bool {
         return $this->config->enabled() && (
             !$this->nonHttp
@@ -533,7 +551,7 @@ final class Monitor implements ResettableInterface {
 
             $this->flushed = true;
 
-            if ($this->ignored) {
+            if ($this->ignored || $this->routeIgnored()) {
                 return;
             }
 

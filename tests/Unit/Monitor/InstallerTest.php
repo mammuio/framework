@@ -21,7 +21,7 @@ afterEach(function (): void {
     unlink($this->dbFile);
 });
 
-it('installs all ten migrations idempotently without touching application history', function (): void {
+it('installs all bundled migrations idempotently without touching application history', function (): void {
     $this->pdo->exec('CREATE TABLE phinxlog (marker TEXT)');
     $this->pdo->exec("INSERT INTO phinxlog VALUES ('application')");
     expect($this->installer->isInstalled())->toBeFalse();
@@ -30,7 +30,7 @@ it('installs all ten migrations idempotently without touching application histor
     $this->installer->install();
 
     expect($this->installer->isInstalled())->toBeTrue()
-        ->and((int) $this->pdo->query('SELECT COUNT(*) FROM mammu_monitor_migrations')->fetchColumn())->toBe(10)
+        ->and((int) $this->pdo->query('SELECT COUNT(*) FROM mammu_monitor_migrations')->fetchColumn())->toBe(11)
         ->and($this->pdo->query('SELECT marker FROM phinxlog')->fetchColumn())->toBe('application');
 
     foreach (MonitorSchema::TABLES as $table) {

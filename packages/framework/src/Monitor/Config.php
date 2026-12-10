@@ -31,6 +31,8 @@ final class Config {
         'autoMigrate' => false,
         'storeExceptionMessage' => true,
         'api' => ['enabled' => false],
+        // Glob patterns of matched route patterns that are never recorded (monitor and health polling).
+        'ignoreRoutes' => [],
     ];
 
     /** @var array<string, mixed>|null */

@@ -13,6 +13,7 @@ use Mammu\Database\Dialect\DialectInterface;
 use Mammu\Enum\DbDriver;
 use Mammu\Support\ConfigKeys;
 use PDO;
+use Throwable;
 
 /**
  * Read-only API over the monitor data.
@@ -54,6 +55,7 @@ final class Reader {
     ];
 
     private ?PDO $resolvedPdo = null;
+    private ?bool $hasClientErrors = null;
     private ?DialectInterface $resolvedDialect = null;
 
     /**
@@ -215,6 +217,8 @@ final class Reader {
                 'hits' => $hits,
                 'errors' => $errors,
                 'errorRate' => $this->ratio($errors, $hits),
+                'clientErrors' => (float) $row['client_errors'],
+                'clientErrorRate' => $this->ratio((float) $row['client_errors'], $hits),
                 'avgMs' => $this->ratio((float) $row['sum_ms'], $hits),
                 'maxMs' => $maxMs,
                 'p50Ms' => Histogram::percentile($histogram, 50, $maxMs),
@@ -299,7 +303,7 @@ final class Reader {
      * Hourly series (ascending order) of the `request` metric. Hours without any
      * rollup row do not appear (the series is not filled with zeros).
      *
-     * @return list<array{hour: ?string, hits: float, errors: float, avgMs: float}>
+     * @return list<array{hour: ?string, hits: float, errors: float, clientErrors: float, avgMs: float}>
      */
     public function throughput(DateTimeInterface $from, DateTimeInterface $to): array {
         $range = $this->range($from, $to);
@@ -310,7 +314,7 @@ final class Reader {
 
         $hour = $this->q('bucket_hour');
         $sql = "SELECT {$hour} AS bh, SUM({$this->q('hits')}) AS hits, SUM({$this->q('errors')}) AS errors,"
-            . " SUM({$this->q('sum_ms')}) AS sum_ms"
+            . " {$this->clientErrorsSql()} AS client_errors, SUM({$this->q('sum_ms')}) AS sum_ms"
             . ' FROM ' . $this->q(self::TABLE)
             . " WHERE {$this->q('metric')} = ? AND {$hour} >= ? AND {$hour} < ?"
             . " GROUP BY {$hour} ORDER BY {$hour} ASC";
@@ -323,11 +327,31 @@ final class Reader {
                 'hour' => $this->normalizeTs($row['bh']),
                 'hits' => $hits,
                 'errors' => (float) $row['errors'],
+                'clientErrors' => (float) $row['client_errors'],
                 'avgMs' => $this->ratio((float) $row['sum_ms'], $hits),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * `client_errors` was added after the first release. Until `monitor:install` applies its migration the column does
+     * not exist, and reads degrade to zero instead of failing.
+     */
+    private function clientErrorsSql(): string {
+        if ($this->hasClientErrors === null) {
+            try {
+                // Not a probing SELECT: SQLite reads an unknown "quoted" identifier as a string literal.
+                $statement = $this->pdo()->prepare($this->dialect()->columnsQuery(self::TABLE));
+                $statement->execute($this->dialect()->columnsQueryParams(self::TABLE));
+                $this->hasClientErrors = in_array('client_errors', $statement->fetchAll(PDO::FETCH_COLUMN), true);
+            } catch (Throwable) {
+                $this->hasClientErrors = false;
+            }
+        }
+
+        return $this->hasClientErrors ? 'SUM(' . $this->q('client_errors') . ')' : '0';
     }
 
     /**
@@ -376,6 +400,7 @@ final class Reader {
 
         $sql = 'SELECT ' . $this->dialect()->topClause($limit, null)
             . "{$key} AS k, SUM({$this->q('hits')}) AS hits, SUM({$this->q('errors')}) AS errors,"
+            . " {$this->clientErrorsSql()} AS client_errors,"
             . " SUM({$this->q('sum_ms')}) AS sum_ms, MAX({$this->q('max_ms')}) AS max_ms,"
             . " MAX({$this->q('last_ts')}) AS last_ts, MAX({$hour}) AS latest"
             . ' FROM ' . $this->q(self::TABLE)

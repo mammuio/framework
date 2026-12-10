@@ -60,6 +60,7 @@ final class SqliteSchema {
                 metric_key TEXT NOT NULL,
                 hits REAL NOT NULL,
                 errors REAL NOT NULL,
+                client_errors REAL NOT NULL DEFAULT 0,
                 sum_ms REAL NOT NULL,
                 max_ms REAL NOT NULL,
                 histogram TEXT NOT NULL,

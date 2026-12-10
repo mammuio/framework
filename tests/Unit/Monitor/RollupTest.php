@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Mammu\Database\Dialect\SqliteDialect;
+use Mammu\Monitor\Config;
 use Mammu\Monitor\Histogram;
+use Mammu\Monitor\Reader;
 use Mammu\Monitor\Rollup;
 use PDO;
 use Tests\Fixtures\Monitor\SqliteSchema;
@@ -202,4 +204,44 @@ it('rejects an invalid maxHours', function (): void {
 
     expect(fn (): array => $rollup->run(new DateTimeImmutable('now'), 0))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('counts weighted 4xx separately from 5xx and the reader exposes it', function (): void {
+    $pdo = rollupPdo();
+    $now = new DateTimeImmutable('2026-12-07 14:00:00', new DateTimeZone('UTC'));
+    $hour = '2026-12-07 10:';
+    rollupRequest($pdo, $hour . '01:00', 'GET', '/orders', 200, 10.0, 1.0);
+    rollupRequest($pdo, $hour . '02:00', 'GET', '/orders', 404, 10.0, 1.0);
+    rollupRequest($pdo, $hour . '03:00', 'GET', '/orders', 401, 10.0, 2.0);
+    rollupRequest($pdo, $hour . '04:00', 'GET', '/orders', 500, 10.0, 1.0);
+
+    (new Rollup($pdo, new SqliteDialect()))->run($now);
+
+    $row = rollupRows($pdo, 'request', 'GET /orders')[0];
+    expect((float) $row['errors'])->toBe(1.0)
+        ->and((float) $row['client_errors'])->toBe(3.0);
+
+    $reader = new Reader(Config::fromArray(['enabled' => true]), [], $pdo, 'default', new SqliteDialect());
+    $routes = $reader->routes(new DateTimeImmutable('2026-12-07 09:00:00', new DateTimeZone('UTC')), $now);
+    $series = $reader->throughput(new DateTimeImmutable('2026-12-07 09:00:00', new DateTimeZone('UTC')), $now);
+
+    expect($routes[0]['clientErrors'])->toBe(3.0)
+        ->and($routes[0]['clientErrorRate'])->toBe(0.6)
+        ->and($series[0]['clientErrors'])->toBe(3.0);
+});
+
+it('keeps rolling up and reading on a schema that predates client_errors', function (): void {
+    $pdo = new PDO('sqlite::memory:');
+    SqliteSchema::create($pdo);
+    $pdo->exec('ALTER TABLE mammu_monitor_rollups DROP COLUMN client_errors');
+    $now = new DateTimeImmutable('2026-12-07 14:00:00', new DateTimeZone('UTC'));
+    rollupRequest($pdo, '2026-12-07 10:01:00', 'GET', '/orders', 404, 10.0, 1.0);
+
+    (new Rollup($pdo, new SqliteDialect()))->run($now);
+
+    $reader = new Reader(Config::fromArray(['enabled' => true]), [], $pdo, 'default', new SqliteDialect());
+    $routes = $reader->routes(new DateTimeImmutable('2026-12-07 09:00:00', new DateTimeZone('UTC')), $now);
+
+    expect($routes[0]['hits'])->toBe(1.0)
+        ->and($routes[0]['clientErrors'])->toBe(0.0);
 });

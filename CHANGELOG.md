@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-10
+
+### Upgrade notes
+- Run `bin/framework monitor:install` (or your deployment's equivalent) once: migration `20261211000001` adds `client_errors` to `mammu_monitor_rollups`. Until it runs, rollups and reads keep working and report `clientErrors` as `0`.
+- Operational reads need no new schema: they use the existing Queue, Scheduler and Outbox tables.
+
+### Added
+- Monitor rollups count weighted 4xx responses (`client_errors`); `Reader::routes()` and the other rankings return `clientErrors` and `clientErrorRate`, and `throughput()` returns `clientErrors`, so 401/403/404/422 stop being invisible next to 5xx.
+- `Mammu\Operations\ObservabilityApi` (see `docs/OBSERVABILITY.md`): one read-only, route-free API for queue, scheduler and event state with prioritized health alerts, extensible with `addSection()` / `addCheck()`. `Mammu\Events\Observer` (catalog, async listener delivery, correlation trace, outbox backlog) and `Events\Registry::describe()`.
+- `Mammu\Queue\Observer` and `Mammu\Scheduler\Observer`: read-only operational views (queue backlog, worker liveness, per-job outcomes with exact p50/p95, stuck jobs, scheduler liveness, per-task next/last run, duration and lateness). No payloads are ever returned.
+- `settings.monitor.ignoreRoutes`: glob patterns of matched route patterns the Monitor never records (e.g. `system/monitor/*`), so dashboard polling stops inflating request aggregates.
+
+### Fixed
+- Queue job subprocesses created the Monitor without the database connections, so no job execution was ever recorded (`Database 'monitor' not found`, swallowed as best effort). `job-process.php` now passes `db` and the environment.
+
 ## [0.1.1] - 2026-12-09
 
 ### Fixed

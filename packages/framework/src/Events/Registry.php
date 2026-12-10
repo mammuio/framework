@@ -76,6 +76,33 @@ final class Registry {
     }
 
     /**
+     * Catalog for observability: every event version with its listeners, without closures or payload shapes.
+     *
+     * @return list<array{name: string, version: int, class: class-string, listeners: list<array<string, mixed>>}>
+     */
+    public function describe(): array {
+        $out = [];
+
+        foreach ($this->definitions as $definition) {
+            $out[] = [
+                'name' => $definition->name,
+                'version' => $definition->version,
+                'class' => $definition->eventClass,
+                'listeners' => array_map(static fn (Listener $listener): array => [
+                    'name' => $listener->name,
+                    'job' => $listener->jobName(),
+                    'version' => $listener->version,
+                    'async' => $listener->async,
+                    'queue' => $listener->queue,
+                    'priority' => $listener->priority,
+                ], $this->listeners($definition)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Also called by the worker bootstrap, using the same Queue registry as other jobs.
      */
     public function registerJobs(JobRegistry $jobs, bool $enabled = true, ?Monitor $monitor = null): void {

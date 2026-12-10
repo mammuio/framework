@@ -72,3 +72,12 @@ to record jobs; command execution monitoring is configured independently. Call
 an exception for failure, or `executionCancelled()` for cancellation). Job rows
 have kind `job` and no exit code. Finalization resets scope state before reuse;
 job payloads are never passed to the Monitor.
+
+## 4xx counts and ignored routes
+
+Hourly rollups keep a weighted `client_errors` count (4xx) beside `errors` (5xx). `Reader` rankings return
+`clientErrors` and `clientErrorRate`; `throughput()` returns `clientErrors`. The column comes from migration
+`20261211000001`; until `monitor:install` applies it, rollups and reads keep working and report zero.
+
+`settings.monitor.ignoreRoutes` is a list of glob patterns matched against the route pattern (for example
+`system/monitor/*`). Matching requests are never recorded, so dashboard polling does not inflate aggregates.
