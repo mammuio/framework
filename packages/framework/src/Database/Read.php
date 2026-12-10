@@ -46,7 +46,7 @@ final class Read {
                 $statement->bindValue($paramName, $value, $this->pdoType($value));
             }
 
-            $statement->execute();
+            $this->connections->executeTimed($statement, $query, $database);
             /** @var list<array<string, mixed>> $rows */
             $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
         } finally {

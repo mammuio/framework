@@ -37,7 +37,7 @@ final class Delete {
                 $paramName = str_starts_with($key, ':') ? $key : ':' . $key;
                 $statement->bindValue($paramName, $value, $this->pdoType($value));
             }
-            $statement->execute();
+            $this->connections->executeTimed($statement, $sql, $database);
             $affected = $statement->rowCount();
         } finally {
             $statement->closeCursor();

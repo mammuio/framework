@@ -15,6 +15,7 @@ use Mammu\Runtime\ResettableInterface;
 use PDO;
 use PDOException;
 use PDOStatement;
+use Mammu\Monitor\Monitor;
 use RuntimeException;
 use Throwable;
 use WeakMap;
@@ -39,6 +40,23 @@ final class ConnectionManager implements ResettableInterface {
         private readonly ConfigRepository $config,
     ) {
         $this->validatedAt = new WeakMap();
+    }
+
+    private ?Monitor $monitor = null;
+
+    /** Liga a telemetria de queries (Mammu Monitor). Sem monitor, nada é medido. */
+    public function setMonitor(?Monitor $monitor): void {
+        $this->monitor = $monitor;
+    }
+
+    /** Executa o statement medindo a duração e registrando a query no Monitor (mesmo se falhar). */
+    public function executeTimed(PDOStatement $statement, string $sql, string $database = 'default'): void {
+        $start = $this->monitor?->queryStart();
+        try {
+            $statement->execute();
+        } finally {
+            $this->monitor?->queryEnd($start, $sql, $database);
+        }
     }
 
     public function getConnection(string $database = 'default'): PDO {

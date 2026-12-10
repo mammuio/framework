@@ -81,3 +81,17 @@ Hourly rollups keep a weighted `client_errors` count (4xx) beside `errors` (5xx)
 
 `settings.monitor.ignoreRoutes` is a list of glob patterns matched against the route pattern (for example
 `system/monitor/*`). Matching requests are never recorded, so dashboard polling does not inflate aggregates.
+
+## Queries and user
+
+Every statement run through `Read`, `Create`, `Update` and `Delete` is recorded (SQL and duration) once the
+`ConnectionManager` knows the Monitor. Wire it once when building the application:
+
+```php
+$context = ModelContext::fromConfig($config);
+$application = new Application($config, $container);
+$context->connections->setMonitor($application->monitor());
+```
+
+The request's user comes from what `settings.verifyAuth` returns. If your verifier returns `true`, call
+`$monitor->user($user)` yourself after validating the session; otherwise the user column stays empty.

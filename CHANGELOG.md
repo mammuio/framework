@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
+### Fixed
+- The Monitor never recorded queries: `Read`, `Create` (`insert` and `batch`), `Update` (`update` and `atomicUpdate`) and `Delete` did not call `Monitor::queryStart()` / `queryEnd()`, so every request reported `0` queries. They now run through `ConnectionManager::executeTimed()`, which records the SQL and duration (also when the statement fails). Attach the Monitor with `ConnectionManager::setMonitor($application->monitor())`; without one nothing is measured and there is no overhead. Regression test `tests/Unit/Database/QueryTelemetryTest.php`.
+
+### Upgrade notes
+- No schema change. Call `$context->connections->setMonitor($application->monitor())` once when building the application (the consumer owns the `ConnectionManager`), otherwise queries stay unrecorded.
+- `Monitor::user()` only receives what the `verifyAuth` callable returns (`true` or an object). A verifier that returns `true` must call `$monitor->user($user)` itself, or requests are stored without a user.
+
 ## [0.1.2] - 2026-12-10
 
 ### Upgrade notes

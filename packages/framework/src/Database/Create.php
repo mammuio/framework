@@ -47,7 +47,7 @@ final class Create {
             foreach ($data as $column => $value) {
                 $statement->bindValue(':' . $column, $value, $this->pdoType($value));
             }
-            $statement->execute();
+            $this->connections->executeTimed($statement, $sql, $database);
             $lastId = $pdo->lastInsertId();
         } finally {
             $statement->closeCursor();
@@ -100,7 +100,7 @@ final class Create {
                 foreach ($bindings as $param => $value) {
                     $statement->bindValue($param, $value, $this->pdoType($value));
                 }
-                $statement->execute();
+                $this->connections->executeTimed($statement, $sql, $database);
                 $inserted += $statement->rowCount();
             } finally {
                 $statement->closeCursor();
