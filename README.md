@@ -6,9 +6,9 @@ observability. The Composer package is `mammu/framework`, and the public source 
 
 ## Status
 
-The initial `0.1.0` public release is being prepared. No stable tag or Packagist release has been published yet.
-Implemented capabilities include the core framework, Realtime and Operations primitives, and provider-neutral AI
-building blocks. Existing tests and bounded infrastructure proofs do not establish production certification; see
+Mammu is published on [Packagist](https://packagist.org/packages/mammu/framework) as `mammu/framework`. The `0.1.x`
+series provides the core framework, Realtime and Operations primitives, and provider-neutral AI building blocks.
+Existing tests and bounded infrastructure proofs do not establish production certification; see
 [compatibility](docs/COMPATIBILITY.md) and [homologation evidence](docs/HOMOLOGATION.md) for the tested boundaries.
 
 ## Requirements
@@ -21,13 +21,14 @@ See [the migration guide](docs/MIGRATION.md) for the optional dependency matrix.
 
 ## Installation
 
-After `v0.1.0` is published, install the package with:
+Install the latest stable `0.1.x` release with:
 
 ```bash
 composer require mammu/framework:^0.1
 ```
 
-Until the release is available, use the local path-repository instructions in [docs/MIGRATION.md](docs/MIGRATION.md).
+To evaluate a development checkout, use the local path-repository instructions in
+[docs/MIGRATION.md](docs/MIGRATION.md).
 
 ## Included capabilities
 

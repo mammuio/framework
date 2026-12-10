@@ -1,8 +1,8 @@
 # PortalPass migration and rollback
 
-Mammu is a local `0.1.0` release candidate; no stable tag or Packagist release has been published yet. The Composer package lives at the repository root, and `packages/framework/` contains source rather than an independent Composer manifest. Mammu is distributed under the MIT license. Review [compatibility](COMPATIBILITY.md) before selecting modules. Bounded MySQL Monitor/Outbox proofs have passed; Redis, the wider server matrix and FrankenPHP ZTS load validation remain pending. Installation success alone does not establish production readiness.
+Mammu is available from [Packagist](https://packagist.org/packages/mammu/framework) as stable `0.1.x` releases. The Composer package lives at the repository root, and `packages/framework/` contains source rather than an independent Composer manifest. Mammu is distributed under the MIT license. Review [compatibility](COMPATIBILITY.md) before selecting modules. Bounded MySQL Monitor/Outbox proofs have passed; Redis, the wider server matrix and FrankenPHP ZTS load validation remain pending. Installation success alone does not establish production readiness.
 
-## Install in an isolated consumer
+## Local development checkout
 
 Use a separate copy or branch of the consumer. Preserve its current `composer.json`, `composer.lock`, configuration and deployment artifact. Do not edit the live PortalPass application as part of framework installation.
 
@@ -16,19 +16,19 @@ Merge these entries into the consumer's Composer manifest, replacing the path wi
             "url": "/absolute/path/to/mammu",
             "options": {
                 "symlink": true,
-                "versions": {"mammu/framework": "0.1.0-dev"}
+                "versions": {"mammu/framework": "0.1.1-dev"}
             }
         }
     ],
     "require": {
-        "mammu/framework": "0.1.0-dev"
+        "mammu/framework": "0.1.1-dev"
     }
 }
 ```
 
 The version override identifies this local candidate without tagging a release or changing global minimum stability. Run `composer update mammu/framework --with-dependencies` and review the lock diff. A symlink reflects source changes immediately: pin and preserve the evaluated checkout, and never point a production deployment at a mutable development tree. A consumer lock alone does not freeze symlinked source.
 
-For a fresh smoke application, copy `skeletons/default/` outside this repository, add the path repository above and replace its `^0.1` requirement with `0.1.0-dev`. Run `composer install --no-dev`. From that directory, `php -S 127.0.0.1:8080 index.php` serves the classic entrypoint; request `GET /v1/runtime`. For FrankenPHP use the supplied Caddyfiles after installing that runtime separately. See the [skeleton](../skeletons/default/README.md).
+For a fresh development smoke application, copy `skeletons/default/` outside this repository, add the path repository above and replace its `^0.1` requirement with `0.1.1-dev`. Run `composer install --no-dev`. From that directory, `php -S 127.0.0.1:8080 index.php` serves the classic entrypoint; request `GET /v1/runtime`. For FrankenPHP use the supplied Caddyfiles after installing that runtime separately. See the [skeleton](../skeletons/default/README.md).
 
 ## Select runtime dependencies
 

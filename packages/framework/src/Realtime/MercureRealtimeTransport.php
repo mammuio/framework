@@ -46,8 +46,12 @@ final class MercureRealtimeTransport implements RealtimeTransportInterface {
         $messageId = $message->id ?? 'mrc-' . bin2hex(random_bytes(8));
 
         try {
+            // SSE does not carry the topic on the wire: the envelope names it, so clients route by `channel`
+            // (first topic) as they did with the Pusher envelope.
             $payload = json_encode([
                 'event' => $message->event,
+                'channel' => $message->topics[0],
+                'topics' => $message->topics,
                 'data' => $message->data,
             ], JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {

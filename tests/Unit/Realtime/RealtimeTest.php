@@ -72,6 +72,14 @@ it('publishes to Mercure over authenticated HTTP transport', function (): void {
         ->and($captured)->toHaveCount(1)
         ->and($captured[0]['headers']['Authorization'])->toBe('Bearer jwt-token')
         ->and((string) $captured[0]['body'])->toContain('private=on');
+
+    parse_str((string) $captured[0]['body'], $form);
+    expect(json_decode($form['data'], true))->toBe([
+        'event' => 'message.sent',
+        'channel' => 'tenant.1.chat',
+        'topics' => ['tenant.1.chat'],
+        'data' => ['text' => 'hi'],
+    ]);
 });
 
 it('throws RealtimeException when Mercure hub returns error status', function (): void {

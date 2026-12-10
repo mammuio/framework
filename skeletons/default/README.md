@@ -13,4 +13,4 @@ Minimal application template supporting both classic PHP (FPM/CLI/FrankenPHP cla
 
 ## Local installation
 
-The `^0.1` constraint targets public `0.1.x` releases. Until `v0.1.0` is published, use [the migration guide](../../docs/MIGRATION.md) to configure a local path repository with the `0.1.0-dev` candidate and review the optional module dependencies.
+The `^0.1` constraint targets public `0.1.x` releases. To evaluate a development checkout instead, use [the migration guide](../../docs/MIGRATION.md) to configure a local path repository and review the optional module dependencies.

@@ -1,8 +1,9 @@
 # Mammu Roadmap
 
 Updated 2026-12-09. This roadmap separates implemented capabilities, outstanding validation and planned APIs. The
-current checkout is a `0.1.0` release candidate; no stable tag or Packagist release has been published yet. Public
-planning is tracked here and through [GitHub Issues](https://github.com/mammuio/framework/issues).
+`0.1.x` series is published on [Packagist](https://packagist.org/packages/mammu/framework); the current checkout
+prepares the next patch release. Public planning is tracked here and through
+[GitHub Issues](https://github.com/mammuio/framework/issues).
 
 ## Current baseline
 
@@ -18,15 +19,12 @@ planning is tracked here and through [GitHub Issues](https://github.com/mammuio/
 See [compatibility](COMPATIBILITY.md) and [homologation evidence](HOMOLOGATION.md) for the tested boundaries. Existing
 checks do not establish production readiness.
 
-## Initial public release
+## Current releases
 
 The Model/Database acceptance work for generated and supplied primary keys, dialect-aware locks and atomic counters is
-complete. The current release work prepares the public [`mammuio/framework`](https://github.com/mammuio/framework)
-repository, package metadata, documentation, distribution rules, CI and installation smoke tests.
-
-Publishing the source repository, creating a tag, submitting to Packagist and approving a production deployment remain
-separate actions. A `v0.1.0` tag should only be created after the required quality gates and package/distribution
-review pass. The release will continue to document unvalidated runtimes and integrations explicitly.
+complete. [`mammuio/framework`](https://github.com/mammuio/framework) is public, `0.1.0` is tagged, and the package is
+available from Packagist. Patch releases continue to require the quality gates and package/distribution review; they
+do not by themselves establish production certification.
 
 ## Continue development through the first consumer
 
