@@ -219,7 +219,10 @@ class ModelQuery {
     /**
      * @return array{itens: list<mixed>, paginator: array{itens: array{total: int, perPage: int, inThisPage: int}, pages: array{atual: int, estimated: int, hasBefore: bool, hasAfter: bool}}}
      */
-    public function paginator(int $page = 1, int $itemsPerPage = 25, ?callable $callbackFunction = null): array {
+    public function paginator(int|string $page = 1, int|string $itemsPerPage = 25, ?callable $callbackFunction = null): array {
+        $page = (int) $page;
+        $itemsPerPage = (int) $itemsPerPage;
+
         if ($page < 1) {
             $page = 1;
         }

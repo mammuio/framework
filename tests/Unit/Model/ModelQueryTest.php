@@ -113,6 +113,27 @@ it('supports joins, aliases and array hydration', function (): void {
     }
 });
 
+it('accepts numeric strings for page and items per page, as received from the query string', function (): void {
+    $context = createModelTestContext();
+
+    try {
+        foreach (['Alice', 'Bob', 'Carol'] as $name) {
+            $user = new UserFixture();
+            $user->name = $name;
+            $user->email = strtolower($name) . '@example.com';
+            $user->create();
+        }
+
+        $page = UserFixture::find()->orderBy('id', 'ASC')->paginator('2', '2');
+
+        expect($page['itens'])->toHaveCount(1)
+            ->and($page['itens'][0]['name'])->toBe('Carol')
+            ->and($page['paginator']['pages']['atual'])->toBe(2);
+    } finally {
+        shutdownModelTestContext($context);
+    }
+});
+
 it('paginates results and exposes debug information without dumping', function (): void {
     $context = createModelTestContext();
 

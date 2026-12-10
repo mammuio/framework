@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-10
+
+### Fixed
+- `ModelQuery::paginator()` threw a `TypeError` under `strict_types` when `page` or `limit` came straight from the query string (always a string), breaking every paginated endpoint that did not cast them first (for example `GET /v1/chat`). It now accepts `int|string`, casts to integer. Regression test in `tests/Unit/Model/ModelQueryTest.php`.
+
+### Upgrade notes
+- No schema or API change; existing integer calls behave exactly as before.
+
 ## [0.1.3] - 2026-12-10
 
 ### Fixed
