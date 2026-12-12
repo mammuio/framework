@@ -75,49 +75,25 @@ final class Observer {
      * @return list<array<string, mixed>>
      */
     public function tasks(array $described): array {
-        $last = $this->fetchAll(
-            'SELECT o.task_id AS taskId, o.scheduled_at AS scheduledAt, ' . self::EFFECTIVE_STATE . ' AS state,
-                o.job_id AS jobId
-            FROM mammu_scheduler_occurrences o
-            LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
-            JOIN (SELECT task_id, MAX(scheduled_at) AS at FROM mammu_scheduler_occurrences
-                WHERE scope = ? AND state <> \'waiting\' GROUP BY task_id) m
-              ON m.task_id = o.task_id AND m.at = o.scheduled_at
-            WHERE o.scope = ?',
-            [$this->scope, $this->scope],
-        );
-        $last = array_column($last, null, 'taskId');
+        $last = $this->lastOccurrences($described);
+        $lastRun = $this->lastRuns($described);
 
         $window = $this->fetchAll(
-            'SELECT o.task_id AS taskId, COUNT(DISTINCT o.id) AS runs,
-                COUNT(DISTINCT CASE WHEN ' . self::EFFECTIVE_STATE . " = 'completed' THEN o.id END) AS completed,
-                COUNT(DISTINCT CASE WHEN " . self::EFFECTIVE_STATE . " = 'failed' THEN o.id END) AS failed,
-                COUNT(DISTINCT CASE WHEN " . self::EFFECTIVE_STATE . " = 'missing' THEN o.id END) AS missing,
-                COUNT(DISTINCT CASE WHEN " . self::EFFECTIVE_STATE . " = 'cancelled' THEN o.id END) AS cancelled,
-                AVG(a.duration_ms) AS avgDurationMs, MAX(a.duration_ms) AS maxDurationMs,
-                MAX(CASE WHEN a.outcome = 'success' THEN a.finished_at END) AS lastSuccessAt
-            FROM mammu_scheduler_occurrences o
-            LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
-            LEFT JOIN mammu_queue_attempts a ON a.job_id = o.job_id AND a.outcome <> 'running'
-            WHERE o.scope = ? AND o.state <> 'waiting' AND o.scheduled_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
-            GROUP BY o.task_id",
+            'SELECT t.task_id AS taskId, COUNT(*) AS runs,
+                SUM(t.state = \'completed\') AS completed, SUM(t.state = \'failed\') AS failed,
+                SUM(t.state = \'missing\') AS missing, SUM(t.state = \'cancelled\') AS cancelled,
+                SUM(a.sumDuration) / NULLIF(SUM(a.attempts), 0) AS avgDurationMs, MAX(a.maxDuration) AS maxDurationMs,
+                MAX(a.lastSuccessAt) AS lastSuccessAt
+            FROM (SELECT o.task_id, o.job_id, ' . self::EFFECTIVE_STATE . ' AS state
+                FROM mammu_scheduler_occurrences o LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
+                WHERE o.scope = ? AND o.state <> \'waiting\' AND o.scheduled_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR) t
+            LEFT JOIN LATERAL (SELECT COUNT(*) AS attempts, SUM(duration_ms) AS sumDuration,
+                    MAX(duration_ms) AS maxDuration, MAX(CASE WHEN outcome = \'success\' THEN finished_at END) AS lastSuccessAt
+                FROM mammu_queue_attempts WHERE job_id = t.job_id AND outcome <> \'running\') a ON TRUE
+            GROUP BY t.task_id',
             [$this->scope],
         );
         $window = array_column($window, null, 'taskId');
-
-        $lastRun = $this->fetchAll(
-            'SELECT o.task_id AS taskId, a.finished_at AS finishedAt, a.duration_ms AS durationMs, a.outcome,
-                a.reason, a.execution_id AS executionId
-            FROM mammu_scheduler_occurrences o
-            JOIN mammu_queue_attempts a ON a.job_id = o.job_id
-            JOIN (SELECT o2.task_id, MAX(a2.finished_at) AS at FROM mammu_scheduler_occurrences o2
-                JOIN mammu_queue_attempts a2 ON a2.job_id = o2.job_id
-                WHERE o2.scope = ? AND a2.outcome <> \'running\' GROUP BY o2.task_id) m
-              ON m.task_id = o.task_id AND m.at = a.finished_at
-            WHERE o.scope = ?',
-            [$this->scope, $this->scope],
-        );
-        $lastRun = array_column($lastRun, null, 'taskId');
 
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $out = [];
@@ -181,20 +157,18 @@ final class Observer {
             $binds[] = $state;
         }
 
+        // Page first (index order, LIMIT), then look up the latest attempt of only those rows.
         $rows = $this->fetchAll(
-            'SELECT o.id, o.task_id AS taskId, o.scheduled_at AS scheduledAt, ' . self::EFFECTIVE_STATE . ' AS state,
-                o.trigger_kind AS triggerKind, o.job_id AS jobId, o.updated_at AS updatedAt,
-                (SELECT a.duration_ms FROM mammu_queue_attempts a WHERE a.job_id = o.job_id
-                    ORDER BY a.attempt DESC LIMIT 1) AS durationMs,
-                (SELECT a.wait_ms FROM mammu_queue_attempts a WHERE a.job_id = o.job_id
-                    ORDER BY a.attempt DESC LIMIT 1) AS waitMs,
-                (SELECT a.reason FROM mammu_queue_attempts a WHERE a.job_id = o.job_id
-                    ORDER BY a.attempt DESC LIMIT 1) AS reason,
-                (SELECT a.execution_id FROM mammu_queue_attempts a WHERE a.job_id = o.job_id
-                    ORDER BY a.attempt DESC LIMIT 1) AS executionId
-            FROM mammu_scheduler_occurrences o LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
-            WHERE ' . implode(' AND ', $where)
-            . ' ORDER BY o.scheduled_at DESC, o.id DESC LIMIT ' . max(1, min($limit, self::MAX_LIMIT)),
+            'SELECT t.id, t.taskId, t.scheduledAt, t.state, t.triggerKind, t.jobId, t.updatedAt,
+                la.duration_ms AS durationMs, la.wait_ms AS waitMs, la.reason, la.execution_id AS executionId
+            FROM (SELECT o.id, o.task_id AS taskId, o.scheduled_at AS scheduledAt, ' . self::EFFECTIVE_STATE . ' AS state,
+                    o.trigger_kind AS triggerKind, o.job_id AS jobId, o.updated_at AS updatedAt
+                FROM mammu_scheduler_occurrences o LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
+                WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY o.scheduled_at DESC, o.id DESC LIMIT ' . max(1, min($limit, self::MAX_LIMIT)) . ') t
+            LEFT JOIN LATERAL (SELECT a.duration_ms, a.wait_ms, a.reason, a.execution_id
+                FROM mammu_queue_attempts a WHERE a.job_id = t.jobId ORDER BY a.attempt DESC LIMIT 1) la ON TRUE
+            ORDER BY t.scheduledAt DESC, t.id DESC',
             $binds,
         );
 
@@ -206,6 +180,95 @@ final class Observer {
         unset($row);
 
         return $rows;
+    }
+
+    /**
+     * Latest published occurrence per task. The bulk query only reads the last 24 hours (index
+     * `idx_scheduler_window`); the few tasks that did not run in that window (daily, weekly) are looked up one by
+     * one through `idx_scheduler_task`, so the cost follows the number of tasks, not the history.
+     *
+     * @param list<array<string, mixed>> $described
+     * @return array<string, array<string, mixed>>
+     */
+    private function lastOccurrences(array $described): array {
+        $rows = $this->fetchAll(
+            'SELECT taskId, scheduledAt, state, jobId FROM (
+                SELECT o.task_id AS taskId, o.scheduled_at AS scheduledAt, ' . self::EFFECTIVE_STATE . ' AS state,
+                    o.job_id AS jobId, ROW_NUMBER() OVER (PARTITION BY o.task_id ORDER BY o.scheduled_at DESC, o.id DESC) AS rn
+                FROM mammu_scheduler_occurrences o LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
+                WHERE o.scope = ? AND o.state <> \'waiting\' AND o.scheduled_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR) r
+            WHERE rn = 1',
+            [$this->scope],
+        );
+        $out = array_column($rows, null, 'taskId');
+
+        foreach ($described as $task) {
+            $id = (string) $task['id'];
+
+            if (isset($out[$id])) {
+                continue;
+            }
+
+            $row = $this->fetchAll(
+                'SELECT o.task_id AS taskId, o.scheduled_at AS scheduledAt, ' . self::EFFECTIVE_STATE . ' AS state,
+                    o.job_id AS jobId
+                FROM mammu_scheduler_occurrences o LEFT JOIN mammu_queue_jobs j ON j.id = o.job_id
+                WHERE o.scope = ? AND o.task_id = ? AND o.state <> \'waiting\'
+                ORDER BY o.scheduled_at DESC, o.id DESC LIMIT 1',
+                [$this->scope, $id],
+            )[0] ?? null;
+
+            if ($row !== null) {
+                $out[$id] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Latest finished attempt per task, with the same 24-hour bulk query plus per-task fallback as
+     * `lastOccurrences()`.
+     *
+     * @param list<array<string, mixed>> $described
+     * @return array<string, array<string, mixed>>
+     */
+    private function lastRuns(array $described): array {
+        $rows = $this->fetchAll(
+            'SELECT taskId, finishedAt, durationMs, outcome, reason, executionId FROM (
+                SELECT o.task_id AS taskId, a.finished_at AS finishedAt, a.duration_ms AS durationMs, a.outcome,
+                    a.reason, a.execution_id AS executionId,
+                    ROW_NUMBER() OVER (PARTITION BY o.task_id ORDER BY a.finished_at DESC) AS rn
+                FROM mammu_scheduler_occurrences o JOIN mammu_queue_attempts a ON a.job_id = o.job_id
+                WHERE o.scope = ? AND o.scheduled_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+                    AND a.outcome <> \'running\') r
+            WHERE rn = 1',
+            [$this->scope],
+        );
+        $out = array_column($rows, null, 'taskId');
+
+        foreach ($described as $task) {
+            $id = (string) $task['id'];
+
+            if (isset($out[$id])) {
+                continue;
+            }
+
+            $row = $this->fetchAll(
+                'SELECT o.task_id AS taskId, a.finished_at AS finishedAt, a.duration_ms AS durationMs, a.outcome,
+                    a.reason, a.execution_id AS executionId
+                FROM mammu_scheduler_occurrences o JOIN mammu_queue_attempts a ON a.job_id = o.job_id
+                WHERE o.scope = ? AND o.task_id = ? AND a.outcome <> \'running\'
+                ORDER BY a.finished_at DESC LIMIT 1',
+                [$this->scope, $id],
+            )[0] ?? null;
+
+            if ($row !== null) {
+                $out[$id] = $row;
+            }
+        }
+
+        return $out;
     }
 
     /**

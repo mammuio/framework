@@ -66,7 +66,7 @@ final class Observer {
         $lastRun = $this->fetchAll(
             "SELECT j.queue AS queue, MAX(a.finished_at) AS lastFinishedAt
             FROM mammu_queue_attempts a JOIN mammu_queue_jobs j ON j.id = a.job_id
-            WHERE a.outcome = 'success' GROUP BY j.queue",
+            WHERE a.outcome = 'success' AND a.finished_at >= UTC_TIMESTAMP(6) - INTERVAL 24 HOUR GROUP BY j.queue",
         );
 
         $queues = [];

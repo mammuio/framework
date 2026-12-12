@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-12
+
+### Fixed
+- The scheduler and queue observability panel read the whole history on every call (in production, ~10 million rows examined per `Scheduler\Observer::occurrences()` call over a 44 thousand row table). `tasks()` now aggregates the 24-hour window with one row per occurrence (attempts summarised by a `LATERAL` lookup instead of a join that multiplied rows) and resolves "last occurrence" and "last finished attempt" per task from that window, falling back to an indexed per-task lookup only for tasks that did not run in it (daily, weekly). `occurrences()` pages first and fetches the latest attempt of only the returned rows. `Queue\Observer::queues()` limits `lastSuccessAt` to the last 24 hours. Regression test `tests/Integration/SchedulerObserverWindowTest.php`.
+- Import order in `Database/ConnectionManager.php` (lint).
+
+### Changed
+- `Queue\Observer::queues()` reports `lastSuccessAt = null` for a queue with no successful attempt in the last 24 hours (it used to scan every attempt ever recorded).
+
+### Upgrade notes
+- Run the scheduler and queue installers (or your deployment's equivalent) once: new migrations add `idx_scheduler_window (scope, scheduled_at, id)` on `mammu_scheduler_occurrences` and `idx_queue_attempt_started (started_at)` on `mammu_queue_attempts`. Without them the panel still works, only slower.
+- Retention of scheduler/queue tables is not part of this release.
+
 ## [0.1.4] - 2026-12-10
 
 ### Fixed
